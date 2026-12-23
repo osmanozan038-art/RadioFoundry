@@ -23,8 +23,8 @@ jobs:
         run: |
           git config --global --add safe.directory '*'
           csky-elf-gcc --version | head -1
-          make -j$(nproc) BOARD=gd88 VARIANT=amateur build/gd88/rfoundry_gd88_install.bin 2>&1 | tee build.log
-          ls -lh build/gd88/rfoundry_gd88_install.bin
+          make -j$(nproc) BOARD=gd88 VARIANT=amateur build/gd88-amateur/rfoundry_gd88_install.bin 2>&1 | tee build.log
+          ls -lh build/gd88-amateur/rfoundry_gd88_install.bin
 
       - name: Publish built image to release trac-splash
         if: always()
@@ -54,7 +54,7 @@ jobs:
                     data=json.dumps({"tag_name": "trac-splash", "target_commitish": "trac-splash", "name": "GD-88 TRAC Splash Build"}).encode(),
                     ctype="application/json")
           up_base = rel["upload_url"].split("{")[0]
-          for path in ["build/gd88/rfoundry_gd88_install.bin", "build.log"]:
+          for path in ["build/gd88-amateur/rfoundry_gd88_install.bin", "build.log"]:
               if os.path.exists(path):
                   name = os.path.basename(path)
                   raw = open(path, "rb").read()
