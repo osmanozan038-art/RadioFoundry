@@ -5,6 +5,9 @@ on:
   push:
     branches: [ main, trac-splash ]
 
+permissions:
+  contents: write
+
 jobs:
   build-gd88:
     runs-on: ubuntu-latest
@@ -16,13 +19,45 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Build GD-88 Amateur install image with TRAC Osman OZAN splash
+      - name: Fix git safe.directory and build GD-88 Amateur install image
         run: |
-          make -j$(nproc) BOARD=gd88 VARIANT=amateur
+          git config --global --add safe.directory '*'
+          csky-elf-gcc --version | head -1
+          make -j$(nproc) BOARD=gd88 VARIANT=amateur build/gd88/rfoundry_gd88_install.bin 2>&1 | tee build.log
           ls -lh build/gd88/rfoundry_gd88_install.bin
 
-      - name: Upload GD-88 install firmware artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: rfoundry_gd88_trac_splash
-          path: build/gd88/rfoundry_gd88_install.bin
+      - name: Publish built image to release trac-splash
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import os, json, urllib.request, urllib.error
+          token = os.environ["GH_TOKEN"]
+          repo = os.environ["REPO"]
+          hdr = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json", "User-Agent": "rfoundry-build"}
+          def req(url, method="GET", data=None, ctype=None):
+              h = dict(hdr)
+              if ctype: h["Content-Type"] = ctype
+              r = urllib.request.Request(url, data=data, headers=h, method=method)
+              with urllib.request.urlopen(r, timeout=60) as resp:
+                  b = resp.read()
+                  return json.loads(b.decode()) if b else {}
+          # Delete old release if exists
+          try:
+              rel = req(f"https://api.github.com/repos/{repo}/releases/tags/trac-splash")
+              req(f"https://api.github.com/repos/{repo}/releases/{rel['id']}", method="DELETE")
+          except Exception:
+              pass
+          rel = req(f"https://api.github.com/repos/{repo}/releases", method="POST",
+                    data=json.dumps({"tag_name": "trac-splash", "target_commitish": "trac-splash", "name": "GD-88 TRAC Splash Build"}).encode(),
+                    ctype="application/json")
+          up_base = rel["upload_url"].split("{")[0]
+          for path in ["build/gd88/rfoundry_gd88_install.bin", "build.log"]:
+              if os.path.exists(path):
+                  name = os.path.basename(path)
+                  raw = open(path, "rb").read()
+                  req(f"{up_base}?name={name}", method="POST", data=raw, ctype="application/octet-stream")
+                  print("UPLOADED:", name, len(raw), "bytes")
+          PY
