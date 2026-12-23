@@ -927,9 +927,34 @@ static int draw_wordmark(const font_t *f, int y)
 	return f->h;
 }
 
+#include "trac_splash_data.h"
+
 void ui_draw_splash(const char *board_name, const char *version, const char *line1, const char *line2)
 {
 	int w = gfx_width(), h = gfx_height();
+	if (w >= 300 && h >= 230 && gfx_bpp() > 1) {
+		gfx_clear((color_t)trac_splash_pal[0]);
+		int sx0 = (w - TRAC_SPLASH_W) / 2;
+		int sy0 = (h - TRAC_SPLASH_H) / 2;
+		int px = 0, py = 0;
+		for (size_t i = 0; i < sizeof(trac_splash_rle); i++) {
+			uint8_t b = trac_splash_rle[i];
+			color_t col = (color_t)trac_splash_pal[b >> 4];
+			int run = (int)(b & 0x0Fu) + 1;
+			while (run-- > 0) {
+				int dx = sx0 + px;
+				int dy = sy0 + py;
+				if (dx >= 0 && dx < w && dy >= 0 && dy < h) {
+					gfx_pixel(dx, dy, col);
+				}
+				if (++px >= TRAC_SPLASH_W) {
+					px = 0;
+					py++;
+				}
+			}
+		}
+		return;
+	}
 	const ui_layout_t *L = &ui_layout;
 	gfx_clear(ui_col.bg);
 

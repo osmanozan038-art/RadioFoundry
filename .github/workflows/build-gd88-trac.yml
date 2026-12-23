@@ -1,0 +1,28 @@
+name: Build GD-88 TRAC Boot Splash
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, trac-splash ]
+
+jobs:
+  build-gd88:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/radiofoundry/rfoundry-csky-gcc15:15.2.0-20261214@sha256:3e889f4f393914899acc634732a4c609a9e216272acc6923eb879afc14089055
+    steps:
+      - name: Checkout repository with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Build GD-88 Amateur install image with TRAC Osman OZAN splash
+        run: |
+          make -j$(nproc) BOARD=gd88 VARIANT=amateur
+          ls -lh build/gd88/rfoundry_gd88_install.bin
+
+      - name: Upload GD-88 install firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rfoundry_gd88_trac_splash
+          path: build/gd88/rfoundry_gd88_install.bin
